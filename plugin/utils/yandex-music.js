@@ -165,13 +165,35 @@ class YandexMusicController {
         expression: `
           (function() {
             try {
+              const playerBar = document.querySelector('[data-test-id="VIBE_PLAYERBAR"]')
+                || document.querySelector('.PlayerBarDesktopWithBackgroundProgressBar_root__bpmwN')
+                || document.querySelector('[data-test-id="PLAYERBAR_DESKTOP"]');
+
+              if (playerBar) {
+                const pauseButton = playerBar.querySelector("[data-test-id='PAUSE_BUTTON']");
+                if (pauseButton) {
+                  console.log("Найдена кнопка паузы в панели плеера - трек воспроизводится");
+                  pauseButton.click();
+                  return { success: true, message: 'Трек поставлен на паузу', wasPlaying: true };
+                }
+
+                const playButton = playerBar.querySelector("[data-test-id='PLAY_BUTTON']");
+                if (playButton) {
+                  console.log("Найдена кнопка воспроизведения в панели плеера - трек на паузе");
+                  playButton.click();
+                  return { success: true, message: 'Трек запущен', wasPlaying: false };
+                }
+
+                return { success: false, message: 'В панели плеера нет кнопок воспроизведения' };
+              }
+
               let pauseButton = document.querySelector("button.BaseSonataControlsDesktop_sonataButton__GbwFt[data-test-id='PAUSE_BUTTON']");
               if (pauseButton) {
                 console.log("Найдена кнопка паузы в нижней панели - трек воспроизводится");
                 pauseButton.click();
                 return { success: true, message: 'Трек поставлен на паузу', wasPlaying: true };
               }
-              
+
               let playButton = document.querySelector("button.BaseSonataControlsDesktop_sonataButton__GbwFt[data-test-id='PLAY_BUTTON']");
               if (playButton) {
                 if (!playButton.classList.contains("PlayButtonWithCover_playButton__rV9pQ")) {
@@ -270,7 +292,10 @@ class YandexMusicController {
         expression: `
           (function() {
             try {
-              let playerBar = document.querySelector('.PlayerBarDesktopWithBackgroundProgressBar_root__bpmwN');
+              let playerBar = document.querySelector('[data-test-id="VIBE_PLAYERBAR"]');
+              if (!playerBar) {
+                playerBar = document.querySelector('.PlayerBarDesktopWithBackgroundProgressBar_root__bpmwN');
+              }
               if (!playerBar) {
                 playerBar = document.querySelector('[data-test-id="PLAYERBAR_DESKTOP"]');
                 if (!playerBar) {
@@ -369,7 +394,36 @@ class YandexMusicController {
         expression: `
           (function() {
             try {
-              let playerBar = document.querySelector('.PlayerBarDesktopWithBackgroundProgressBar_root__bpmwN');
+              const metadata = navigator.mediaSession && navigator.mediaSession.metadata;
+              if (metadata && metadata.title) {
+                let coverUrl = null;
+                if (metadata.artwork && metadata.artwork.length > 0) {
+                  const sortedArtwork = metadata.artwork.slice().sort((a, b) => {
+                    const sizeA = parseInt((a.sizes || '0x0').split('x')[0], 10) || 0;
+                    const sizeB = parseInt((b.sizes || '0x0').split('x')[0], 10) || 0;
+                    return sizeB - sizeA;
+                  });
+                  coverUrl = sortedArtwork[0].src;
+                }
+                if (coverUrl && !/^https?:/.test(coverUrl)) {
+                  coverUrl = null;
+                }
+
+                console.log("Информация о треке получена через Media Session:", metadata.title, "от", metadata.artist);
+
+                return {
+                  success: true,
+                  title: metadata.title,
+                  artist: metadata.artist || '',
+                  coverUrl: coverUrl,
+                  originalCoverUrl: coverUrl
+                };
+              }
+
+              let playerBar = document.querySelector('[data-test-id="VIBE_PLAYERBAR"]');
+              if (!playerBar) {
+                playerBar = document.querySelector('.PlayerBarDesktopWithBackgroundProgressBar_root__bpmwN');
+              }
               if (!playerBar) {
                 playerBar = document.querySelector('[data-test-id="PLAYERBAR_DESKTOP"]');
                 if (!playerBar) {
@@ -377,11 +431,11 @@ class YandexMusicController {
                   return { success: false, message: 'Не найдена нижняя панель плеера' };
                 }
               }
-              
+
               const coverImg = playerBar.querySelector('img.PlayerBarDesktopWithBackgroundProgressBar_cover__MKmEt');
               const titleElement = playerBar.querySelector('[data-test-id="TRACK_TITLE"] .Meta_title__GGBnH');
               const artistElement = playerBar.querySelector('[data-test-id="SEPARATED_ARTIST_TITLE"] .Meta_artistCaption__JESZi');
-              
+
               if (coverImg && titleElement && artistElement) {
                 const originalCoverUrl = coverImg.src;
                 const title = titleElement.textContent;
@@ -407,9 +461,22 @@ class YandexMusicController {
                 };
               } else {
                 console.log("Не удалось найти полную информацию о треке");
-                return { 
-                  success: false, 
-                  message: 'Не удалось найти информацию о треке' 
+
+                const vibeTitleElement = playerBar.querySelector('[data-test-id="VIBE_PLAYERBAR_TRACK_NAME"]');
+                if (vibeTitleElement) {
+                  const textElement = vibeTitleElement.querySelector('div:not([aria-hidden])') || vibeTitleElement;
+                  return {
+                    success: true,
+                    title: textElement.textContent.trim(),
+                    artist: '',
+                    coverUrl: null,
+                    originalCoverUrl: null
+                  };
+                }
+
+                return {
+                  success: false,
+                  message: 'Не удалось найти информацию о треке'
                 };
               }
             } catch (err) {
@@ -474,7 +541,10 @@ class YandexMusicController {
         expression: `
           (function() {
             try {
-              let playerBar = document.querySelector('.PlayerBarDesktopWithBackgroundProgressBar_root__bpmwN');
+              let playerBar = document.querySelector('[data-test-id="VIBE_PLAYERBAR"]');
+              if (!playerBar) {
+                playerBar = document.querySelector('.PlayerBarDesktopWithBackgroundProgressBar_root__bpmwN');
+              }
               if (!playerBar) {
                 playerBar = document.querySelector('[data-test-id="PLAYERBAR_DESKTOP"]');
                 if (!playerBar) {
@@ -485,13 +555,24 @@ class YandexMusicController {
               
               const currentTimeElement = playerBar.querySelector('[data-test-id="TIMECODE_TIME_START"]');
               const totalTimeElement = playerBar.querySelector('[data-test-id="TIMECODE_TIME_END"]');
-              const progressSlider = playerBar.querySelector('[data-test-id="TIMECODE_SLIDER"]');
-              
-              if (currentTimeElement && totalTimeElement && progressSlider) {
+              const progressSlider = playerBar.querySelector('[data-test-id="TIMECODE_SLIDER"]')
+                || playerBar.querySelector('[data-test-id="VIBE_PLAYERBAR_TIMECODE_SLIDER"]');
+
+              if (currentTimeElement && totalTimeElement) {
                 const currentTimeText = currentTimeElement.textContent.trim();
                 const totalTimeText = totalTimeElement.textContent.trim();
-                const progressValue = parseFloat(progressSlider.value) || 0;
-                const progressMax = parseFloat(progressSlider.max) || 100;
+
+                const timeToSeconds = (timeText) => {
+                  const parts = timeText.split(':').map(part => parseInt(part, 10) || 0);
+                  return parts.length === 2 ? parts[0] * 60 + parts[1] : 0;
+                };
+
+                let progressValue = timeToSeconds(currentTimeText);
+                let progressMax = timeToSeconds(totalTimeText) || 100;
+                if (progressSlider && progressSlider.tagName === 'INPUT') {
+                  progressValue = parseFloat(progressSlider.value) || 0;
+                  progressMax = parseFloat(progressSlider.max) || 100;
+                }
                 
                 console.log("Найдена информация о времени:", { 
                   currentTimeText, 
@@ -577,48 +658,37 @@ class YandexMusicController {
         expression: `
           (function() {
             try {
-              let muteButton = document.querySelector("button.ChangeVolume_button__4HLEr[data-test-id='CHANGE_VOLUME_BUTTON']");
-              if (muteButton) {
-                const ariaLabel = muteButton.getAttribute('aria-label');
-                const isMuted = ariaLabel === 'Включить звук';
-                
-                console.log("Найдена кнопка управления звуком, текущее состояние:", isMuted ? "Звук выключен" : "Звук включен");
-                muteButton.click();
-                
-                return { 
-                  success: true, 
-                  message: isMuted ? 'Звук включен' : 'Звук выключен', 
-                  wasMuted: isMuted 
+              const playerBar = document.querySelector('[data-test-id="VIBE_PLAYERBAR"]')
+                || document.querySelector('.PlayerBarDesktopWithBackgroundProgressBar_root__bpmwN')
+                || document.querySelector('[data-test-id="PLAYERBAR_DESKTOP"]');
+
+              const scope = playerBar || document;
+              const volumeButton = scope.querySelector("[data-test-id='CHANGE_VOLUME_BUTTON']");
+              if (volumeButton) {
+                const useElement = volumeButton.querySelector('svg use');
+                const iconHref = useElement ? (useElement.getAttribute('xlink:href') || useElement.getAttribute('href') || '') : '';
+                const ariaLabel = volumeButton.getAttribute('aria-label') || '';
+                const isMuted = iconHref.indexOf('volumeOff') !== -1
+                  || ariaLabel === 'Включить звук'
+                  || /turn on sound/i.test(ariaLabel);
+
+                console.log("Найдена кнопка управления звуком, состояние:", isMuted ? "Звук выключен" : "Звук включен", "иконка:", iconHref);
+                volumeButton.click();
+
+                return {
+                  success: true,
+                  message: isMuted ? 'Звук включен' : 'Звук выключен',
+                  wasMuted: isMuted
                 };
               }
-              
-              const volumeOffSvg = document.querySelector("svg.ChangeVolume_icon__5Zv2a use[xlink:href='/icons/sprite.svg#volumeOff_xs']");
-              if (volumeOffSvg) {
-                const muteButton = volumeOffSvg.closest('button');
-                if (muteButton) {
-                  console.log("Найдена кнопка по SVG иконке выключенного звука - звук выключен");
-                  muteButton.click();
-                  return { success: true, message: 'Звук включен', wasMuted: true };
-                }
-              }
-              
-              const volumeSvg = document.querySelector("svg.ChangeVolume_icon__5Zv2a use[xlink:href='/icons/sprite.svg#volume_xs']");
-              if (volumeSvg) {
-                const muteButton = volumeSvg.closest('button');
-                if (muteButton) {
-                  console.log("Найдена кнопка по SVG иконке звука - звук включен");
-                  muteButton.click();
-                  return { success: true, message: 'Звук выключен', wasMuted: false };
-                }
-              }
-              
-              return { 
-                success: false, 
+
+              return {
+                success: false,
                 message: 'Не удалось найти кнопку управления звуком'
               };
             } catch (err) {
-              return { 
-                success: false, 
+              return {
+                success: false,
                 message: 'Ошибка при управлении звуком: ' + err.message,
                 error: err.toString()
               };

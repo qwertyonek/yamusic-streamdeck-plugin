@@ -150,26 +150,42 @@ async function checkPlaybackState() {
             const result = await Runtime.evaluate({
                 expression: `
                     (function() {
+                        const playerBar = document.querySelector('[data-test-id="VIBE_PLAYERBAR"]')
+                            || document.querySelector('.PlayerBarDesktopWithBackgroundProgressBar_root__bpmwN')
+                            || document.querySelector('[data-test-id="PLAYERBAR_DESKTOP"]');
+
+                        if (playerBar) {
+                            if (playerBar.querySelector("[data-test-id='PAUSE_BUTTON']")) {
+                                return { isPlaying: true };
+                            }
+
+                            if (playerBar.querySelector("[data-test-id='PLAY_BUTTON']")) {
+                                return { isPlaying: false };
+                            }
+
+                            return { isPlaying: false };
+                        }
+
                         let pauseButton = document.querySelector("button.BaseSonataControlsDesktop_sonataButton__GbwFt[data-test-id='PAUSE_BUTTON']");
                         if (pauseButton) {
                             return { isPlaying: true };
                         }
-                        
+
                         let playButton = document.querySelector("button.BaseSonataControlsDesktop_sonataButton__GbwFt[data-test-id='PLAY_BUTTON']");
                         if (playButton) {
                             return { isPlaying: false };
                         }
-                        
+
                         const pauseSvg = document.querySelector("svg.BaseSonataControlsDesktop_playButtonIcon__TlFqv use[xlink:href='/icons/sprite.svg#pause_filled_l']");
                         if (pauseSvg) {
                             return { isPlaying: true };
                         }
-                        
+
                         const playSvg = document.querySelector("svg.BaseSonataControlsDesktop_playButtonIcon__TlFqv use[xlink:href='/icons/sprite.svg#play_filled_l']");
                         if (playSvg) {
                             return { isPlaying: false };
                         }
-                        
+
                         return { isPlaying: false };
                     })()
                 `,
@@ -209,46 +225,41 @@ async function checkLikeState() {
                 expression: `
                     (function() {
                         try {
-                            let playerBar = document.querySelector('.PlayerBarDesktopWithBackgroundProgressBar_root__bpmwN');
+                            const playerBar = document.querySelector('[data-test-id="VIBE_PLAYERBAR"]')
+                                || document.querySelector('.PlayerBarDesktopWithBackgroundProgressBar_root__bpmwN')
+                                || document.querySelector('[data-test-id="PLAYERBAR_DESKTOP"]');
                             if (!playerBar) {
-                                playerBar = document.querySelector('[data-test-id="PLAYERBAR_DESKTOP"]');
-                                if (!playerBar) {
-                                    console.log("Не найдена нижняя панель плеера");
-                                    return { isLiked: false, error: 'Не найдена нижняя панель плеера' };
-                                }
+                                console.log("Не найдена нижняя панель плеера");
+                                return { isLiked: false, error: 'Не найдена нижняя панель плеера' };
                             }
-                            
-                            let likeButton = playerBar.querySelector("[data-test-id='LIKE_BUTTON']");
-                            if (likeButton) {
-                                const isLiked = likeButton.getAttribute('aria-pressed') === 'true';
-                                
-                                const likeIconHref = likeButton.querySelector('svg use')?.getAttribute('xlink:href');
-                                const isLikedBySvg = likeIconHref && likeIconHref.includes('liked_xs');
-                                
+
+                            const getLikeState = (button) => {
+                                const isLiked = button.getAttribute('aria-pressed') === 'true';
+                                const useElement = button.querySelector('svg use');
+                                const likeIconHref = useElement ? (useElement.getAttribute('xlink:href') || useElement.getAttribute('href')) : null;
+                                const isLikedBySvg = likeIconHref && likeIconHref.indexOf('liked_xs') !== -1;
+
                                 console.log('Состояние лайка по атрибуту:', isLiked);
                                 console.log('Состояние лайка по иконке:', isLikedBySvg);
                                 console.log('SVG href:', likeIconHref);
-                                
+
                                 return { isLiked: isLiked || isLikedBySvg };
+                            };
+
+                            const likeButton = playerBar.querySelector("[data-test-id='LIKE_BUTTON']");
+                            if (likeButton) {
+                                return getLikeState(likeButton);
                             }
-                            
+
                             const sonataSection = playerBar.querySelector('.PlayerBarDesktopWithBackgroundProgressBar_sonata__mGFb_');
                             if (sonataSection) {
-                                const likeButton = sonataSection.querySelector('button:last-of-type');
-                                if (likeButton) {
-                                    const isLiked = likeButton.getAttribute('aria-pressed') === 'true';
-                                    
-                                    const likeIconHref = likeButton.querySelector('svg use')?.getAttribute('xlink:href');
-                                    const isLikedBySvg = likeIconHref && likeIconHref.includes('liked_xs');
-                                    
-                                    console.log('Состояние лайка по позиции (последняя кнопка) по атрибуту:', isLiked);
-                                    console.log('Состояние лайка по позиции (последняя кнопка) по иконке:', isLikedBySvg);
-                                    console.log('SVG href:', likeIconHref);
-                                    
-                                    return { isLiked: isLiked || isLikedBySvg };
+                                const likeButtonByPosition = sonataSection.querySelector('button:last-of-type');
+                                if (likeButtonByPosition) {
+                                    console.log('Кнопка лайка найдена по позиции (последняя кнопка)');
+                                    return getLikeState(likeButtonByPosition);
                                 }
                             }
-                            
+
                             return { isLiked: false };
                         } catch (err) {
                             console.error('Ошибка при определении лайка:', err);
@@ -295,18 +306,31 @@ async function checkMuteState() {
             const result = await Runtime.evaluate({
                 expression: `
                     (function() {
-                        let muteButton = document.querySelector("button.ChangeVolume_button__4HLEr[data-test-id='CHANGE_VOLUME_BUTTON']");
+                        const playerBar = document.querySelector('[data-test-id="VIBE_PLAYERBAR"]')
+                            || document.querySelector('.PlayerBarDesktopWithBackgroundProgressBar_root__bpmwN')
+                            || document.querySelector('[data-test-id="PLAYERBAR_DESKTOP"]');
+
+                        const scope = playerBar || document;
+                        const muteButton = scope.querySelector("[data-test-id='CHANGE_VOLUME_BUTTON']");
                         if (muteButton) {
-                            const ariaLabel = muteButton.getAttribute('aria-label');
-                            const isMuted = ariaLabel === 'Включить звук';
-                            return { isMuted };
+                            const useElement = muteButton.querySelector('svg use');
+                            const iconHref = useElement ? (useElement.getAttribute('xlink:href') || useElement.getAttribute('href') || '') : '';
+                            if (iconHref.indexOf('volumeOff') !== -1) {
+                                return { isMuted: true };
+                            }
+                            if (iconHref.indexOf('volume') !== -1) {
+                                return { isMuted: false };
+                            }
+
+                            const ariaLabel = muteButton.getAttribute('aria-label') || '';
+                            return { isMuted: ariaLabel === 'Включить звук' || /turn on sound/i.test(ariaLabel) };
                         }
-                        
+
                         const volumeOffSvg = document.querySelector("svg.ChangeVolume_icon__5Zv2a use[xlink:href='/icons/sprite.svg#volumeOff_xs']");
                         if (volumeOffSvg) {
                             return { isMuted: true };
                         }
-                        
+
                         return { isMuted: false };
                     })()
                 `,
@@ -458,8 +482,8 @@ async function checkTrackInfoState() {
         }
         
         const trackInfo = await yandexMusic.getTrackInfo();
-        if (trackInfo && trackInfo.title && trackInfo.artist) {
-            const fullText = `${trackInfo.artist} - ${trackInfo.title}`;
+        if (trackInfo && trackInfo.title) {
+            const fullText = trackInfo.artist ? `${trackInfo.artist} - ${trackInfo.title}` : trackInfo.title;
             
             if (scrollingText.text !== fullText) {
                 scrollingText.text = fullText;
